@@ -1260,6 +1260,54 @@ void Debug_Send_Steer_Fast(void)
 
     Cmd_485_Relay_Push(f, n);             /* 485 -> 上板 -> 串口 */
 }
+/* ============================================================================
+ * RC 专用遥测帧 0x0105:气阀状态 + 激光测距(数据来自从板 F407,经 485 半帧 A 回送)
+ *   payload(16B):
+ *     [0..1] Valve_Cmd    u16  主控下发的阀位图
+ *     [2..3] Valve_State  u16  从板回读的阀状态
+ *     [4]    Laser_N      u8   本次有效测距路数
+ *     [5]    Status       u8   bit0 链路在线
+ *     [6..13] Laser[0..3] u16  mm(无效路为 0)
+ *     [14..15] 预留
+ * ========================================================================== */
+void Debug_Send_RC(void)
+{
+    static uint16_t s_rc_seq = 0u;
+    static uint32_t s_last_ms = 0u;
+    const uint32_t now_ms = (uint32_t)Timestamp_Get_Ms();
+
+    if ((uint32_t)(now_ms - s_last_ms) < 20u) { return; }   /* 50 Hz */
+    s_last_ms = now_ms;
+    constexpr uint16_t payload_len = 16u;
+    uint8_t f[8u + payload_len + 2u];
+    uint16_t n = 0u;
+    uint16_t laser[4] = {0u, 0u, 0u, 0u};
+    uint8_t  laser_n = 0u;
+
+    (void)Cmd_485_Get_Laser(laser, &laser_n);
+
+    f[n++] = (uint8_t)DEBUG_SOF;
+    f[n++] = 0x01u;
+    Put_U16(&f[n], payload_len); n = (uint16_t)(n + 2u);
+    Put_U16(&f[n], (uint16_t)DEBUG_ID_RC); n = (uint16_t)(n + 2u);
+    Put_U16(&f[n], s_rc_seq++); n = (uint16_t)(n + 2u);
+
+    /* 主控侧没有"当前阀位"缓存,直接读最后一次下发的值(链路超时 = 0) */
+    Put_U16(&f[n], Cmd_485_Get_Valve_Set());   n = (uint16_t)(n + 2u);   /* 下发 */
+    Put_U16(&f[n], Cmd_485_Get_Valve_State()); n = (uint16_t)(n + 2u);   /* 回读 */
+    f[n++] = laser_n;
+    f[n++] = (uint8_t)(Cmd_485_Is_Link_Alive() ? 0x01u : 0x00u);
+    for (uint8_t k = 0u; k < 4u; k++) { Put_U16(&f[n], laser[k]); n = (uint16_t)(n + 2u); }
+    Put_U16(&f[n], 0u); n = (uint16_t)(n + 2u);
+
+    {
+        const uint16_t crc = (uint16_t)crc_ccitt(f, n);
+        f[n++] = (uint8_t)(crc & 0xFFu);
+        f[n++] = (uint8_t)((crc >> 8) & 0xFFu);
+    }
+    Cmd_485_Relay_Push(f, n);
+}
+
 
 void Debug_Task(void)
 {
@@ -1298,6 +1346,7 @@ void Debug_Task(void)
 
     s_next_us = Timestamp_Get_Us32() + (DEBUG_PERIOD_MS * 1000u);
     Debug_Send_MotorPid();
+    Debug_Send_RC();     /* RC:阀状态 + 激光测距(50 Hz 自限速) */
     return;
 #endif
 

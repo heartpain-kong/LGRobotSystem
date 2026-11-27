@@ -40,7 +40,8 @@ extern "C" {
 #define DEBUG_VERSION           1u
 #define DEBUG_ID_TELEMETRY      0x0101u     /* 机器人 → 上位机:旧的大遥测帧 */
 #define DEBUG_ID_MOTOR_PID      0x0102u     /* 极简帧:编码器速度 + 速度环目标/反馈 */
-#define DEBUG_ID_STEER          0x0104u     /* 舵向实时角度:now0/tgt0/now1/tgt1 (4×f32) */
+#define DEBUG_ID_STEER          0x0104u   /* 舵向实时角度:now0/tgt0/now1/tgt1 (4×f32) */
+#define DEBUG_ID_RC             0x0105u   /* ★ RC:气阀状态 + 激光测距(从板经 485 回送) */     /* 舵向实时角度:now0/tgt0/now1/tgt1 (4×f32) */
 #define DEBUG_VERSION_PID       2u
 /* 40:电机/光电;40 起故障诊断;60 起 IMU;84 起遥控器;116 起摩擦轮 */
 #define DEBUG_MOTOR_PID_PAYLOAD 242u

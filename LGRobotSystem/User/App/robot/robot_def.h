@@ -53,6 +53,13 @@
    发弹/功率门控一律走练习模式参数(PRACTICE_POWER_LIMIT) */
 #define ROBOT_HAVE_REFEREE      0
 
+/* ---------------- RC 从板(F407):气阀 / 激光测距通道数 ----------------
+   从板只做两件事:① 激光测距  ② 继电器控空气阀。
+   这两个数字改这里,485 帧里阀位图/测距路数按它裁剪(见 Device/comMCU/cmd_485.md)。*/
+#define RC_VALVE_N              4u      /* 气阀路数(阀位图 bit0..N-1,1=开) */
+#define RC_LASER_N              4u      /* 激光测距路数(反馈里最多带 4 路 u16 mm) */
+
+
 /* ---------------- 1. 底盘几何 [m] ---------------- */
 #define CFG_CHASSIS_HALF_A      0.1625f     /* 舵轮(驱动轮)前后半轴距 */
 #define CFG_CHASSIS_HALF_B      0.1625f     /* 舵轮(驱动轮)左右半轴距 */

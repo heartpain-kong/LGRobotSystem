@@ -117,6 +117,23 @@ bool     Cmd_485_Get_Power_Limit(uint16_t *__w);
 float    Cmd_485_Get_Upper_Gyro_Z(void);
 uint32_t Cmd_485_Get_Upper_Yaw_Ms(void);
 
+/* ============================================================================
+ * RC 分支:半帧 A 的语义 =「气阀位图 + 激光测距」,帧长/CRC 不变
+ *   命令(主控→从板): Reserved      = Valve_Bits[7:0]
+ *                     Shoot_Rate    = Valve_Bits[15:8]
+ *                     Shoot_Enable  = Flags(bit0 允许动作 / bit1 急停全关 / bit2 请求测距)
+ *                     Gimbal_Yaw/Pitch = 主控 IMU yaw / yaw 角速度(保留,调试用)
+ *   反馈(从板→主控): Vx..Yaw(16B) = Laser[0..3] u16(mm) 8B + Valve_State u16 + Status u8 + Laser_N u8 + 预留 4B
+ * ========================================================================== */
+void     Cmd_485_Set_Valve_Bits(uint16_t __bits);
+uint16_t Cmd_485_Get_Valve_Bits(void);
+uint8_t  Cmd_485_Get_Valve_Flags(void);
+void     Cmd_485_Set_Feedback_RC(const uint16_t __laser_mm[4], uint8_t __laser_n,
+                                 uint16_t __valve_state, uint8_t __status);
+bool     Cmd_485_Get_Laser(uint16_t __laser_mm[4], uint8_t *__laser_n);
+uint16_t Cmd_485_Get_Valve_State(void);
+uint16_t Cmd_485_Get_Valve_Set(void);                                /* 主控:本机最后下发的阀位图 */
+
 #ifdef __cplusplus
 }
 #endif

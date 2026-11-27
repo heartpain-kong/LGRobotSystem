@@ -4,7 +4,7 @@
 
 # 漓光战队-机器人控制系统开源
 
-> **主控(STM32H723) + 从板(STM32F407) 双 MCU + miniPC** · 主从之间 485 一发一回 · 一套代码 `robot_def.h` 一行切板 · 配套 PC/Ubuntu/Android 调试助手
+> **主控(STM32H723) + 从板(STM32F407) 双 MCU + miniPC** · 主从之间 485 一发一回（阀位图/测距/心跳，见 `Device/comMCU/cmd_485.md`） · 一套代码 `robot_def.h` 一行切板 · 配套 PC/Ubuntu/Android 调试助手
 
 > **术语**：文档里的 **「上板」= 主控（MASTER）**、**「下位机 / 下板」= 从板（SLAVE）**。
 > **RC 目前没有裁判系统**（`ROBOT_HAVE_REFEREE = 0`：USART1 不初始化、不调 `Referee_Task()`）。
@@ -184,7 +184,8 @@ User/
 |---|---|
 | [User/RTOS说明.md](LGRobotSystem/User/RTOS说明.md) | FreeRTOS V10.6.2 + CMSIS-RTOS2：内核配置、9 任务表、栈与堆、消息中枢、RTOS 红线 |
 | [User/代码架构框架.md](LGRobotSystem/User/代码架构框架.md) | 分层、任务、数据流 + 算法/应用分界 + 禁止清单 |
-| [User/通信协议.md](LGRobotSystem/User/通信协议.md) | `0x5A`/`0xA5`/`0x5C` 全部帧格式 + 协议红线 |
+| [User/通信协议.md](LGRobotSystem/User/通信协议.md) | `0x5A`/`0xA5`/`0x5C` 全部帧格式 + **RC 的 `0x0105`（阀状态+激光测距）** + 协议红线 |
+| [User/Device/comMCU/cmd_485.md](LGRobotSystem/User/Device/comMCU/cmd_485.md) | **主控↔从板(F407)** 485 帧：RC 的阀位图/测距/心跳语义 |
 | [User/写代码的思想.md](LGRobotSystem/User/写代码的思想.md) | 设计原则 + 我们不做的事 |
 | [User/代码风格与模板.md](LGRobotSystem/User/代码风格与模板.md) | 命名/注释/单位 + 提交前自检 + 一律禁止 |
 | [User/模板/README.md](LGRobotSystem/User/模板/README.md) | 复制即用的骨架 + 选模板别选错层 |

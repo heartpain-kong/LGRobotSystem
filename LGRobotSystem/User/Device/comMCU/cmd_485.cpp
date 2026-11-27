@@ -62,6 +62,15 @@ static volatile bool     s_fb_seen = false;
 #if !ROBOT_UPPER_ONLY
 /* 下板:反馈快照(CMD 任务每 2ms 更新;发送在接收中断里做) */
 static Cmd485_Feedback_t s_fb_cache;
+
+/* ---- RC:气阀 + 激光测距(复用半帧 A) ---- */
+static volatile uint16_t s_valve_bits     = 0u;   /* 主控:要下发的阀位图 */
+static volatile uint16_t s_valve_cmd      = 0u;   /* 从板:收到的阀位图 */
+static volatile uint8_t  s_valve_flags    = 0u;   /* 从板:收到的 flags */
+static volatile uint16_t s_valve_state    = 0u;   /* 主控:从板回的阀状态 */
+static volatile uint16_t s_laser_mm[4]    = {0u,0u,0u,0u};
+static volatile uint8_t  s_laser_n        = 0u;
+static volatile uint8_t  s_slave_status   = 0u;
 #endif
 
 /* 调试计数 */
@@ -317,6 +326,9 @@ static void Cmd_485_Rx(UART_HandleTypeDef *__huart, uint8_t *__buf, uint16_t __s
         s_cmd_w     = p.Chassis_W;
         s_cmd_shoot_en   = p.Shoot_Enable;   /* 上板 S1=3 发射 */
         s_cmd_shoot_rate = p.Shoot_Rate;
+    /* RC:从板解析气阀命令 */
+    s_valve_cmd   = (uint16_t)(((uint16_t)p.Shoot_Rate << 8) | p.Reserved);
+    s_valve_flags = p.Shoot_Enable;
         s_upper_yaw    = p.Gimbal_Yaw;      /* 上板 IMU yaw */
         s_upper_gyro_z = p.Gimbal_Pitch;    /* 上板 yaw 角速度 */
         s_upper_yaw_ms = s_last_ms;
@@ -451,6 +463,11 @@ void Cmd_485_Task(void)
                     pl = 255u;      /* 1 字节装得下 120W 的量程 */
                 }
                 p.Reserved = (uint8_t)pl;
+
+            /* ★ RC:半帧 A 的 Reserved/Shoot_Rate/Shoot_Enable 改成「气阀位图 + flags」 */
+            p.Reserved     = (uint8_t)(s_valve_bits & 0xFFu);
+            p.Shoot_Rate   = (uint8_t)((s_valve_bits >> 8) & 0xFFu);
+            p.Shoot_Enable = s_valve_flags;
             }
 
             if (cmd->Chassis_Spin)
@@ -522,6 +539,22 @@ void Cmd_485_Task(void)
             }
         }
         s_fb_cache = f;
+        /* RC:反馈半帧 A = 激光测距 + 阀状态(Vx..Yaw 16B 当作原始字节用) */
+        {
+            uint8_t packed[16];
+            uint8_t k;
+            for (k = 0u; k < 4u; k++)
+            {
+                packed[k * 2u]      = (uint8_t)(s_laser_mm[k] & 0xFFu);
+                packed[k * 2u + 1u] = (uint8_t)((s_laser_mm[k] >> 8) & 0xFFu);
+            }
+            packed[8]  = (uint8_t)(s_valve_state & 0xFFu);
+            packed[9]  = (uint8_t)((s_valve_state >> 8) & 0xFFu);
+            packed[10] = s_slave_status;
+            packed[11] = s_laser_n;
+            packed[12] = 0u; packed[13] = 0u; packed[14] = 0u; packed[15] = 0u;
+            memcpy(&f.Vx, packed, sizeof(packed));
+        }
     }
 #endif
 }
@@ -619,4 +652,60 @@ bool Cmd_485_Get_Power_Limit(uint16_t *__w)
     }
     *__w = s_cmd_power_limit;
     return true;
+}
+
+/* ============================================================================
+ * RC:气阀 + 激光测距(复用半帧 A,见 cmd_485.h 的说明)
+ * ========================================================================== */
+void Cmd_485_Set_Valve_Bits(uint16_t __bits)
+{
+    s_valve_bits = __bits;
+}
+
+uint16_t Cmd_485_Get_Valve_Bits(void)
+{
+    return (Cmd_485_Is_Link_Alive() ? s_valve_cmd : 0u);     /* 链路超时 ⇒ 全关 */
+}
+
+uint8_t Cmd_485_Get_Valve_Flags(void)
+{
+    return (Cmd_485_Is_Link_Alive() ? s_valve_flags : 0u);
+}
+
+void Cmd_485_Set_Feedback_RC(const uint16_t __laser_mm[4], uint8_t __laser_n,
+                             uint16_t __valve_state, uint8_t __status)
+{
+    uint8_t k;
+    for (k = 0u; k < 4u; k++)
+    {
+        s_laser_mm[k] = (__laser_mm != nullptr) ? __laser_mm[k] : 0u;
+    }
+    s_laser_n     = (__laser_n > 4u) ? 4u : __laser_n;
+    s_valve_state = __valve_state;
+    s_slave_status = __status;
+}
+
+bool Cmd_485_Get_Laser(uint16_t __laser_mm[4], uint8_t *__laser_n)
+{
+    uint8_t k;
+    if (!Cmd_485_Is_Link_Alive())
+    {
+        if (__laser_n != nullptr) { *__laser_n = 0u; }
+        return false;
+    }
+    for (k = 0u; k < 4u; k++)
+    {
+        if (__laser_mm != nullptr) { __laser_mm[k] = s_laser_mm[k]; }
+    }
+    if (__laser_n != nullptr) { *__laser_n = s_laser_n; }
+    return true;
+}
+
+uint16_t Cmd_485_Get_Valve_State(void)
+{
+    return Cmd_485_Is_Link_Alive() ? s_valve_state : 0u;
+}
+uint16_t Cmd_485_Get_Valve_Set(void)
+{
+    return s_valve_bits;
 }

@@ -326,6 +326,16 @@ void Cmd_Task(void)
         }
     }
 #endif
+
+    /* ★ RC:遥控 → 气阀位图(先按"开关全开/全关",以后按拨杆细化每一路) */
+    {
+        uint16_t vb = 0u;
+        if (s_cmd.Shoot_Enable)
+        {
+            vb = (uint16_t)((1u << RC_VALVE_N) - 1u);   /* 全部气阀打开 */
+        }
+        Cmd_485_Set_Valve_Bits(vb);
+    }
     (void)Msg_Publish(MSG_TOPIC_CMD, &s_cmd, (uint16_t)sizeof(s_cmd));
     Cmd_485_Task();
 }
